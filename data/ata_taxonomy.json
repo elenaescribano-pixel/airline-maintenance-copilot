@@ -1,0 +1,80 @@
+{
+  "21": {
+    "name": "Air conditioning & pressurization",
+    "team": "Environmental systems",
+    "desc": "cabin air conditioning, air packs, cabin pressure, smoke or fume smell, temperature control, cooling fans",
+    "seeds": ["pack", "pressurization", "cabin pressure", "fume", "smell", "odor", "temperature", "bleed"]
+  },
+  "25": {
+    "name": "Equipment & furnishings",
+    "team": "Cabin interiors",
+    "desc": "passenger seats, galley, lavatory, cabin interior panels, life vests, flashlights and emergency equipment",
+    "seeds": ["seat", "galley", "lavatory", "recline", "tray", "carpet", "flashlight", "life vest"]
+  },
+  "26": {
+    "name": "Fire protection",
+    "team": "Fire protection",
+    "desc": "fire and smoke detection, fire extinguishers, fire bottles, smoke detectors, fire warning",
+    "seeds": ["fire", "smoke detector", "extinguisher", "bottle", "squib", "fire warning"]
+  },
+  "27": {
+    "name": "Flight controls",
+    "team": "Flight controls",
+    "desc": "ailerons, elevators, rudder, flaps, slats, spoilers, trim, actuators of the flight control surfaces",
+    "seeds": ["aileron", "elevator", "rudder", "flap", "slat", "spoiler", "trim", "actuator"]
+  },
+  "28": {
+    "name": "Fuel",
+    "team": "Fuel systems",
+    "desc": "fuel tanks, fuel pumps, fuel leaks, fuel quantity indication, fuel valves",
+    "seeds": ["fuel", "fuel pump", "fuel leak", "tank", "fuel quantity", "refuel"]
+  },
+  "29": {
+    "name": "Hydraulic power",
+    "team": "Hydraulics",
+    "desc": "hydraulic system, hydraulic pumps, hydraulic fluid leaks, hydraulic pressure, reservoirs",
+    "seeds": ["hydraulic", "hyd", "reservoir", "hydraulic pump", "fluid", "pressure"]
+  },
+  "32": {
+    "name": "Landing gear",
+    "team": "Landing gear",
+    "desc": "landing gear, wheels, tires, brakes, anti skid, nose wheel steering, gear retraction",
+    "seeds": ["landing gear", "gear", "brake", "tire", "wheel", "anti skid", "steering", "strut"]
+  },
+  "33": {
+    "name": "Lights",
+    "team": "Electrical / lighting",
+    "desc": "emergency lights, exit signs, cabin lights, landing lights, navigation lights, floor path lighting",
+    "seeds": ["light", "lights", "exit sign", "emergency light", "lamp", "illuminated", "strobe"]
+  },
+  "49": {
+    "name": "Auxiliary power unit (APU)",
+    "team": "APU",
+    "desc": "auxiliary power unit, APU start, APU shutdown, APU generator, APU oil",
+    "seeds": ["apu", "auxiliary power", "apu start", "apu shutdown"]
+  },
+  "52": {
+    "name": "Doors",
+    "team": "Doors",
+    "desc": "passenger doors, cargo doors, emergency exits, door seals, door slides, door latches",
+    "seeds": ["door", "cargo door", "exit", "slide", "latch", "door seal", "hinge"]
+  },
+  "53": {
+    "name": "Fuselage structure",
+    "team": "Structures",
+    "desc": "fuselage skin, frames, stringers, floor beams, corrosion and cracks in the fuselage structure",
+    "seeds": ["fuselage", "corrosion", "crack", "frame", "stringer", "skin", "floor beam", "doubler"]
+  },
+  "57": {
+    "name": "Wings",
+    "team": "Structures (wing)",
+    "desc": "wing structure, wing skin, spars, ribs, wing tips, corrosion and cracks in the wing",
+    "seeds": ["wing", "spar", "rib", "wing skin", "winglet", "wing tip", "leading edge"]
+  },
+  "72": {
+    "name": "Engine",
+    "team": "Powerplant",
+    "desc": "turbine engine, fan blades, compressor, combustion, engine vibration, engine shutdown, borescope damage",
+    "seeds": ["engine", "blade", "compressor", "turbine", "borescope", "vibration", "combustor"]
+  }
+}

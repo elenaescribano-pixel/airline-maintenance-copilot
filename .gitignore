@@ -1,0 +1,35 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Notebooks / OS
+.ipynb_checkpoints/
+.DS_Store
+
+# Full FAA downloads (too large for git; sample data is committed)
+data/SDR-*.csv
+data/raw/
+models/
+.cache/
+huggingface/
+
+# Local eval dumps
+results/*.json
+!results/.gitkeep
