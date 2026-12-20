@@ -1,0 +1,136 @@
+{
+  "description": "Labeled sample-eval queries. Relevance is the airline-filed ATA chapter, matching the original FAA study protocol.",
+  "relevance": "same ATA system as the query label",
+  "queries": [
+    {
+      "id": "q01",
+      "query": "left pack inoperative during climb cabin temperature high",
+      "ata": "21"
+    },
+    {
+      "id": "q02",
+      "query": "cabin pressure controller fault pressurization problem",
+      "ata": "21"
+    },
+    {
+      "id": "q03",
+      "query": "passenger seat recline inoperative",
+      "ata": "25"
+    },
+    {
+      "id": "q04",
+      "query": "life vest missing from seat pouch",
+      "ata": "25"
+    },
+    {
+      "id": "q05",
+      "query": "engine fire detection loop fault",
+      "ata": "26"
+    },
+    {
+      "id": "q06",
+      "query": "cargo smoke detector failed test",
+      "ata": "26"
+    },
+    {
+      "id": "q07",
+      "query": "left aileron actuator leak flight controls",
+      "ata": "27"
+    },
+    {
+      "id": "q08",
+      "query": "flap asymmetry during approach",
+      "ata": "27"
+    },
+    {
+      "id": "q09",
+      "query": "left fuel boost pump low pressure",
+      "ata": "28"
+    },
+    {
+      "id": "q10",
+      "query": "fuel leak at wing tank access panel",
+      "ata": "28"
+    },
+    {
+      "id": "q11",
+      "query": "green hydraulic pump low pressure",
+      "ata": "29"
+    },
+    {
+      "id": "q12",
+      "query": "hydraulic fluid leak at system filter",
+      "ata": "29"
+    },
+    {
+      "id": "q13",
+      "query": "hydraulic fluid leak at the main landing gear brake",
+      "ata": "32"
+    },
+    {
+      "id": "q14",
+      "query": "main tire worn to the cords during walkaround",
+      "ata": "32"
+    },
+    {
+      "id": "q15",
+      "query": "emergency exit sign inoperative in the cabin",
+      "ata": "33"
+    },
+    {
+      "id": "q16",
+      "query": "emergency pathway lights do not illuminate",
+      "ata": "33"
+    },
+    {
+      "id": "q17",
+      "query": "apu failed to start auto shutdown message",
+      "ata": "49"
+    },
+    {
+      "id": "q18",
+      "query": "apu auto shutdown during start",
+      "ata": "49"
+    },
+    {
+      "id": "q19",
+      "query": "passenger door would not close handle stuck",
+      "ata": "52"
+    },
+    {
+      "id": "q20",
+      "query": "cargo door latch not locked",
+      "ata": "52"
+    },
+    {
+      "id": "q21",
+      "query": "fuselage skin crack found during inspection",
+      "ata": "53"
+    },
+    {
+      "id": "q22",
+      "query": "corrosion on fuselage frame",
+      "ata": "53"
+    },
+    {
+      "id": "q23",
+      "query": "wing skin crack on lower panel",
+      "ata": "57"
+    },
+    {
+      "id": "q24",
+      "query": "corrosion on wing front spar",
+      "ata": "57"
+    },
+    {
+      "id": "q25",
+      "query": "engine fan blade nick out of limits",
+      "ata": "72"
+    },
+    {
+      "id": "q26",
+      "query": "engine compressor stall and borescope blade damage",
+      "ata": "72"
+    }
+  ]
+}
