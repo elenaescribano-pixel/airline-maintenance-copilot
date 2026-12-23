@@ -53,3 +53,58 @@ def test_sample_ablation_runs_and_is_labeled_sample_eval():
     # Sample-eval must not be confused with the full FAA study.
     assert result["full_study_metrics"]["cleaned_reports"] == 97531
     assert result["faiss_only"]["n_queries"] == result["n_queries"]
+
+
+def test_refusal_failure_modes_and_unit_economics():
+    from airline_copilot.eval import format_markdown_report
+    from airline_copilot.rag import estimate_query_cost_usd, estimate_tokens
+
+    result = run_ablation(
+        data_path=SAMPLE_SDR_PATH,
+        queries_path=EVAL_QUERIES_PATH,
+        backend="lexical",
+        top_k=20,
+        top_n=5,
+    )
+    ref = result["refusal_eval"]
+    assert ref["total"] == 5
+    assert 0.0 <= ref["refusal_rate"] <= 1.0
+    assert len(ref["details"]) == 5
+
+    fm = result["failure_modes"]
+    assert "neighbouring_system_mismatch" in fm
+    assert "false_refusal" in fm
+    assert "missed_refusal" in fm
+    assert "zero_hit_queries" in fm
+    assert fm["neighbouring_system_mismatch"]["total_retrieved_slots"] == result["n_queries"] * 5
+
+    ue = result["unit_economics"]
+    assert ue["cost_basis"] in {"deterministic_estimate", "live_openai_usage"}
+    assert ue["mean_prompt_tokens"] > 0
+    assert ue["cost_per_1000_queries_usd"] > 0
+    assert estimate_tokens("hydraulic pump pressure") > 0
+    assert abs(estimate_query_cost_usd(1_000_000, 1_000_000) - 0.75) < 1e-9
+
+    md = format_markdown_report(result)
+    assert "\u2014" not in md
+    assert "## Retrieval Ablation" in md
+    assert "## Off-Topic Guardrail Refusal" in md
+    assert "## Failure-Mode Breakdown" in md
+    assert "## Unit Economics" in md
+
+
+def test_streamlit_app_module_smoke():
+    import importlib.util
+    from pathlib import Path
+
+    app_path = Path(__file__).resolve().parents[1] / "app.py"
+    spec = importlib.util.spec_from_file_location("airline_copilot_app", app_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert len(module.PRESET_QUERIES) >= 4
+    out = module.run_query("green hydraulic pump low pressure", backend="lexical")
+    assert out["route"].ata == "29"
+    assert not out["answer"].refused
+    assert out["latency_ms"] >= 0.0
+    assert out["answer"].prompt_tokens > 0

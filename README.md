@@ -1,20 +1,22 @@
 # Airline Maintenance Copilot
 
-Retrieval-augmented assistant for airline maintenance and reliability teams. It routes FAA Service Difficulty Reports (SDR) to the right aircraft system, finds similar past faults, and drafts a grounded fix with citations.
+[![CI](https://github.com/elenaescribano-pixel/airline-maintenance-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/elenaescribano-pixel/airline-maintenance-copilot/actions/workflows/ci.yml)
 
-**Live demo:** [maintenance-copilot-ai-ml.streamlit.app](https://maintenance-copilot-ai-ml.streamlit.app/)
+Production-style retrieval-augmented assistant for airline maintenance and reliability teams. It routes FAA Service Difficulty Reports (SDR) to the owning aircraft-system team, retrieves similar historical faults using a two-stage FAISS + Cross-Encoder pipeline, enforces an off-topic refusal guardrail, and drafts cited corrective actions.
 
-This repository packages the IE University *Introduction to AI & ML* final project (Group 8, December 2026) as a modular Python codebase. The original study used FAA SDR 2024–2025. This repo adds a production-style **two-stage retrieval** stack: FAISS candidate recall, then Cross-Encoder re-ranking, plus a runnable evaluation harness.
+**Live demo:** [maintenance-copilot-ai-ml.streamlit.app](https://maintenance-copilot-ai-ml.streamlit.app/) (public Streamlit Cloud app; click "Yes, get this app back up" if asleep from inactivity)
 
-## Problem
+## Business Problem
 
-When an aircraft is grounded (AOG), every hour is expensive. Mechanics often troubleshoot from scratch even though the same fault is already written up in a past SDR. The copilot answers three questions:
+When an aircraft is Aircraft on Ground (AOG), every hour of unscheduled downtime compounds into crew rescheduling, passenger compensation, and lost flight revenue. Line mechanics and reliability engineers often troubleshoot recurring faults from scratch even when the same failure mode and corrective action are already documented in historical FAA Service Difficulty Reports.
 
-1. **Which problems are growing?** LDA topic modeling over 2024–2025.
-2. **Which team owns this report?** Sentence-BERT / Word2Vec routing against a 13-system ATA taxonomy.
-3. **How was this fault fixed before?** Two-stage RAG over past reports, with sources and an off-topic refusal.
+This copilot targets three operational bottlenecks:
 
-The FAA requires US operators to file SDRs for malfunctions, failures, and defects. Each report has free text plus an airline-filed ATA / JASC code, which is the independent label used for evaluation.
+1. **Emerging fleet defects:** LDA topic modeling across 2024-2025 FAA SDR narratives to surface growing fault clusters.
+2. **Triage and ownership routing:** Automated classification into a 13-system ATA taxonomy so discrepancies reach the right engineering team immediately.
+3. **Cited fault resolution with guardrails:** Two-stage RAG over past SDR reports with explicit source citations and an automatic *"I don't know"* refusal when retrieval confidence falls below threshold.
+
+Each FAA SDR combines free-text mechanic narratives with an airline-filed ATA / JASC chapter code, providing an independent operational label for evaluation.
 
 ## Architecture
 
@@ -22,90 +24,116 @@ The FAA requires US operators to file SDRs for malfunctions, failures, and defec
 flowchart LR
     Q[Mechanic question] --> C[Clean and normalize]
     C --> R[ATA system router]
-    R --> E[Sentence-BERT embeddings]
+    R --> E[Dense / lexical embeddings]
     E --> F["Stage 1: FAISS recall<br/>top_k = 20"]
     F --> X["Stage 2: Cross-Encoder re-rank<br/>ms-marco-MiniLM-L-6-v2"]
     X --> T["top_n = 5 chunks<br/>dense + rerank scores"]
-    T --> G{Best dense score ≥ τ?}
-    G -->|no| I["I don't know"]
-    G -->|yes| L[Grounded LLM<br/>gpt-4o-mini]
+    T --> G{Best dense score >= tau?}
+    G -->|no| I["I don't know (refusal)"]
+    G -->|yes| L[Grounded LLM<br/>gpt-4o-mini or extractive]
     L --> A[Cited answer + source reports]
 ```
 
-**Stage 1 — FAISS.** Reports are encoded with `all-MiniLM-L6-v2` (the original study encoder) and stored in a FAISS `IndexFlatIP` over L2-normalised vectors. The query retrieves `top_k=20` candidates for recall.
+- **Stage 1 (FAISS recall):** Reports are encoded with `all-MiniLM-L6-v2` (or TF-IDF in offline/CI lexical mode) and indexed in FAISS `IndexFlatIP` over L2-normalized vectors. The query recalls `top_k=20` candidates.
+- **Stage 2 (Cross-Encoder re-ranking):** Each `(question, candidate)` pair is re-scored by `cross-encoder/ms-marco-MiniLM-L-6-v2` (or a pluggable BM25 + TF-IDF cosine fallback for instant cold start and CI). Top `top_n=5` chunks retain both dense and re-rank scores.
+- **Guardrail and generation:** If the best dense score is below the calibrated threshold `tau`, the system refuses with *"I don't know: no similar past report was found."* When `OPENAI_API_KEY` is set, `gpt-4o-mini` answers strictly from the numbered reports with `[1]` citations and logs real API `usage` tokens. Without a key, it returns an extractive cited fix with deterministic token and cost estimates.
 
-**Stage 2 — Cross-Encoder re-ranking.** Each `(question, candidate)` pair is scored by `cross-encoder/ms-marco-MiniLM-L-6-v2`. The top `top_n=5` chunks keep both the dense FAISS score and the re-rank score. The re-ranker interface is pluggable. A BM25 + TF-IDF cosine fallback runs the same API offline and in CI without downloading transformer weights.
+## Verified Full-Dataset FAA 2024-2025 Study Results
 
-**Generation.** If `OPENAI_API_KEY` is set, `gpt-4o-mini` answers only from the numbered reports and cites them as `[1]`. Otherwise the package returns an extractive cited fix. Weak matches are refused with *I don't know*.
+These numbers come from the original IE University *Introduction to AI & ML* study (Group 8, December 2026) run on the full public FAA SDR files in `notebooks/Airline_Copilot.ipynb`. They are **not** re-measured on the small sample dataset in this repository.
 
-## Verified full-dataset FAA 2024–2025 results
-
-These numbers come from the original notebook study on the full public FAA files. They are **not** re-measured on the sample dataset in this repo.
-
-| Item | Result |
+| Metric | Full FAA 2024-2025 Result |
 |---|---|
 | Reports downloaded | 133,737 |
 | Reports in the 13 operational systems | 118,219 |
 | Cleaned reports after de-duplication | **97,531** |
-| Aircraft systems | **13** |
+| Operational ATA aircraft systems | **13** |
 | LDA topic coherence | **c_v 0.64**, 8 topics |
 | Routing (Sentence-BERT + taxonomy + logistic regression) | **macro F1 0.87** on 6,448 held-out 2025 reports |
-| Gain vs keyword baseline | **+0.20** (keyword macro F1 0.67) |
+| Routing gain vs keyword baseline | **+0.20** (keyword macro F1 0.67) |
 | Airbus vs Boeing routing accuracy gap | **0.05** |
-| RAG Hit@5 (same ATA system) | **0.86** |
-| RAG Precision@5 | **0.72** |
+| FAISS-only RAG Hit@5 (same ATA system) | **0.86** (target 0.90) |
+| FAISS-only RAG Precision@5 | **0.72** |
 | FAISS search latency | **~1 ms** per question |
 | LLM grounding (4 demo answers) | **0.68** |
-| Held-out off-topic questions refused | **4/5** |
+| Held-out off-topic questions refused | **4/5** (target 5/5) |
 
-The original FAISS-only RAG missed two pre-registered targets: Hit@5 0.86 vs 0.90, and 4/5 off-topic refusals vs 5/5. Many misses were neighbouring systems (a brake hydraulic leak filed as landing gear by one airline and hydraulics by another). The Cross-Encoder stage is the follow-up for that ranking problem.
+The original FAISS-only baseline missed two pre-registered targets (Hit@5 0.86 vs 0.90 and 4/5 off-topic refusals vs 5/5), largely due to neighbouring-system overlap (for example, a brake hydraulic leak filed under Landing Gear by one airline and Hydraulics by another). The two-stage Cross-Encoder pipeline and evaluation harness in this repository were built specifically to measure and address that ranking bottleneck.
 
-## Two-stage retrieval upgrade
+## Reproducible Repository Evaluation (Sample-Eval)
 
-The original copilot returned FAISS top-5 directly. This repo splits retrieval:
+Measured via `python -m airline_copilot.eval --backend lexical --output results/eval_lexical.json --markdown-output results/eval_lexical.md` on `data/sample_sdr.csv` (64 indexed 2024 reports) and `data/eval_queries.json` (26 labeled queries). Full machine-readable outputs live in [`results/eval_lexical.md`](results/eval_lexical.md) and [`results/eval_lexical.json`](results/eval_lexical.json).
 
-1. FAISS recalls 20 candidates.
-2. The Cross-Encoder re-scores those 20 pairs and returns 5.
-3. `eval.py` reports Hit@5, Precision@5, MRR@5, NDCG@5, and latency for **FAISS-only vs FAISS + re-ranking**.
+These are **sample-eval / CI smoke-test** metrics, separate from the 97k-report FAA study above.
 
-Relevance follows the original protocol: a retrieved report is a hit when its airline-filed ATA chapter matches the query label.
+### 1. Retrieval Ablation (`lexical` backend, CI / offline)
 
-## Sample-eval results
-
-Measured on `data/sample_sdr.csv` (92 synthetic SDR-style rows, 64 reports in the 2024 index) and `data/eval_queries.json` (26 labeled queries). These are **sample-eval / smoke-test** numbers, not full FAA study metrics.
-
-**Sentence-BERT + Cross-Encoder** (`--backend sbert`):
-
-| Stage | Hit@5 | Precision@5 | MRR@5 | NDCG@5 | Latency |
+| Stage | Hit@5 | Precision@5 | MRR@5 | NDCG@5 | Latency (ms) |
 |---|---|---|---|---|---|
-| FAISS-only | 1.000 | 0.569 | 1.000 | 0.947 | 5.07 ms |
-| FAISS + Cross-Encoder | 1.000 | 0.585 | 1.000 | 0.937 | 44.35 ms |
+| FAISS-only | 1.000 | 0.508 | 1.000 | 0.951 | 1.01 |
+| FAISS + BM25/cosine re-rank | 1.000 | 0.531 | 1.000 | 0.938 | 4.19 |
 
-**Lexical fallback** (`--backend lexical`, CI / offline):
+*(Previously measured with `--backend sbert` on the same 26-query sample: FAISS-only Precision@5 = 0.569 at 5.07 ms; FAISS + Cross-Encoder Precision@5 = 0.585 at 44.35 ms, both Hit@5 = 1.000.)*
 
-| Stage | Hit@5 | Precision@5 | MRR@5 | NDCG@5 | Latency |
-|---|---|---|---|---|---|
-| FAISS-only | 1.000 | 0.508 | 1.000 | 0.951 | 0.67 ms |
-| FAISS + BM25/cosine re-rank | 1.000 | 0.531 | 1.000 | 0.938 | 3.16 ms |
+### 2. Off-Topic Refusal Guardrail and Failure Modes (`lexical` backend)
 
-On this small, vocabulary-overlapping sample, Hit@5 is already saturated, so the re-ranker mainly moves Precision@5. The full 14k-report 2024 index is the right place to re-measure Hit@5 against the original 0.86 FAISS-only baseline. Re-run that study with the FAA CSVs; do not treat the sample table as a full-dataset result.
+Evaluated on 5 held-out non-aviation queries (distinct from the calibration probes used to set `tau = 0.2292`):
 
-## Project structure
+| Check / Failure Mode | Measured Result | Concrete Finding |
+|---|---|---|
+| Off-topic refusal rate | **4/5 (80.0%)** | 4 non-aviation queries cleanly refused below `tau = 0.2292` |
+| Missed refusal (off-topic) | **1/5 (20.0%)** | *"explain how photosynthesis works in green plants"* scored `0.2311` due to lexical overlap on *"green"* (Airbus green hydraulic system) |
+| False refusal (in-domain) | **0/26 (0.0%)** | Zero valid maintenance queries wrongly refused |
+| Zero-hit queries (Hit@5 = 0) | **0/26 (0.0%)** | Every in-domain query retrieved at least one same-ATA report |
+| Neighbouring-system mismatch | **61/130 slots (46.9%)** | Top confusions: ATA 57 Wings vs ATA 53 Fuselage (4 chunks), ATA 32 Landing Gear vs ATA 27 Flight Controls (3 chunks) |
+
+### 3. Unit Economics (`gpt-4o-mini` cost profile)
+
+| Metric | Value |
+|---|---|
+| Target LLM | `gpt-4o-mini` ($0.15 / 1M input, $0.60 / 1M output) |
+| Cost basis | `deterministic_estimate` (~4 chars/token on actual prompt + response; switches to `live_openai_usage` when `OPENAI_API_KEY` is set) |
+| Mean prompt tokens | 218.0 |
+| Mean completion tokens | 40.5 |
+| Estimated cost per query | **$0.000057** |
+| Projected cost per 1,000 queries | **$0.0570** |
+| Mean end-to-end latency (offline extractive) | **4.31 ms** |
+| Mean grounding (answered queries) | **0.692** |
+
+## Interactive Streamlit App
+
+Run the production-style UI locally with:
+
+```bash
+streamlit run app.py
+```
+
+The app includes preset maintenance queries (plus an off-topic guardrail test), a backend selector (`lexical` default for instant cold start or `sbert` when weights are installed), routed ATA system and owning team display, top-5 retrieved SDRs with dense and re-rank scores, cited answer or explicit refusal banner, measured latency, and per-query token/cost readout.
+
+## Project Structure
 
 ```
 airline-maintenance-copilot/
+├── app.py                     # Streamlit production-style UI
 ├── data/
 │   ├── ata_taxonomy.json      # 13-system ATA taxonomy
-│   ├── sample_sdr.csv         # ~90 synthetic SDR rows
-│   └── eval_queries.json      # labeled sample-eval queries
+│   ├── sample_sdr.csv         # 92 synthetic SDR rows (64 in 2024 index)
+│   └── eval_queries.json      # 26 labeled sample-eval queries
+├── docs/
+│   ├── DEMO_SCRIPT.md         # 75-second Loom demo script
+│   └── LINKEDIN_FEATURED.md   # Copy for LinkedIn Featured section
 ├── notebooks/
-│   └── Airline_Copilot.ipynb  # cleaned study notebook + re-ranking section
+│   └── Airline_Copilot.ipynb  # Full FAA 2024-2025 study notebook
+├── results/
+│   ├── eval_lexical.json      # Reproducible JSON evaluation output
+│   └── eval_lexical.md        # Reproducible Markdown evaluation report
 ├── src/airline_copilot/
-│   ├── preprocessing.py       # cleaning, taxonomy, de-duplication
-│   ├── routing.py             # keyword / Word2Vec / Sentence-BERT router
-│   ├── rag.py                 # FAISS + Cross-Encoder RAG
-│   └── eval.py                # Hit@k, Precision@k, MRR, NDCG, ablation CLI
-├── tests/
+│   ├── preprocessing.py       # Cleaning, taxonomy, de-duplication
+│   ├── routing.py             # Keyword / Word2Vec / Sentence-BERT router
+│   ├── rag.py                 # FAISS + Cross-Encoder RAG + token/cost tracking
+│   └── eval.py                # Retrieval, refusal, failure-mode, and cost CLI
+├── tests/                     # 20 unit and integration tests (incl. app smoke test)
+├── .github/workflows/ci.yml   # GitHub Actions CI (pytest + lexical eval)
 ├── pyproject.toml
 ├── requirements.txt
 └── .env.example
@@ -119,29 +147,34 @@ source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .
 
-# Unit / integration tests (lexical backend, no model download required)
+# Run unit and integration tests (lexical backend, no model download required)
 pytest
 
-# Sample retrieval evaluation
-python -m airline_copilot.eval --backend lexical
-python -m airline_copilot.eval --backend sbert    # downloads MiniLM + Cross-Encoder
+# Run evaluation CLI and export Markdown + JSON reports
+python -m airline_copilot.eval --backend lexical --output results/eval_lexical.json --markdown-output results/eval_lexical.md
+
+# Optional: run with Sentence-BERT + Cross-Encoder (downloads MiniLM weights)
+python -m airline_copilot.eval --backend sbert
+
+# Launch Streamlit UI
+streamlit run app.py
 ```
 
-Optional grounded generation:
+Optional live LLM generation:
 
 ```bash
 cp .env.example .env
-# set OPENAI_API_KEY in .env — never commit the real key
+# Set OPENAI_API_KEY in .env (never commit the real key)
 ```
 
-To reproduce the full FAA study, download `SDR-2024.csv` and `SDR-2025.csv` from the [FAA SDR page](https://www.faa.gov/av-info/download_SDR) into `data/` and open `notebooks/Airline_Copilot.ipynb`. The sample files are enough to run routing, two-stage retrieval, evaluation, and `pytest`.
+To reproduce the full FAA study, download `SDR-2024.csv` and `SDR-2025.csv` from the [FAA SDR page](https://www.faa.gov/av-info/download_SDR) into `data/` and open `notebooks/Airline_Copilot.ipynb`.
 
-## Data and limits
+## Data and Operational Limits
 
-- Source: public FAA SDR yearly CSVs. No passenger personal data is used.
-- Cleaning lowercases text, expands mechanic abbreviations, and strips manual references such as `AMM 32-42-21` so models cannot read the ATA chapter out of the citation.
-- ATA labels are filed by operators and are sometimes inconsistent across neighbouring systems.
-- The copilot is decision support. It does not sign off aircraft or replace the maintenance manual.
+- **Source:** Public FAA SDR yearly CSVs. No passenger personal data is used.
+- **Leakage prevention:** Cleaning lowercases text, expands mechanic abbreviations, and strips manual references such as `AMM 32-42-21` so models cannot read the ATA chapter directly from a citation.
+- **Label noise:** ATA chapters are filed by operators and can vary across neighbouring systems.
+- **Human-in-the-loop boundary:** This copilot is decision support only. It does not sign off aircraft or replace approved Aircraft Maintenance Manuals (AMM).
 
 ## License
 

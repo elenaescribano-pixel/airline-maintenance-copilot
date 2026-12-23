@@ -1,0 +1,234 @@
+{
+  "label": "sample-eval",
+  "note": "Metrics below are measured on the included sample SDR dataset and labeled query set. They are smoke-test / portfolio evaluation numbers, not the full FAA 2024-2025 study.",
+  "backend": "lexical",
+  "embedder": "lexical-tfidf",
+  "reranker": "lexical-bm25-cosine",
+  "index_size": 64,
+  "n_queries": 26,
+  "top_k": 20,
+  "top_n": 5,
+  "faiss_only": {
+    "hit@5": 1.0,
+    "precision@5": 0.5076923076923078,
+    "mrr@5": 1.0,
+    "ndcg@5": 0.9514828819496374,
+    "latency_ms": 1.007105077056062,
+    "n_queries": 26,
+    "stage": "faiss-only"
+  },
+  "faiss_rerank": {
+    "hit@5": 1.0,
+    "precision@5": 0.5307692307692308,
+    "mrr@5": 1.0,
+    "ndcg@5": 0.9383073350398801,
+    "latency_ms": 4.185011384904031,
+    "n_queries": 26,
+    "stage": "faiss+rerank"
+  },
+  "ablation_table": [
+    {
+      "stage": "FAISS-only",
+      "Hit@5": 1.0,
+      "Precision@5": 0.508,
+      "MRR@5": 1.0,
+      "NDCG@5": 0.951,
+      "latency_ms": 1.01
+    },
+    {
+      "stage": "FAISS + Re-ranking",
+      "Hit@5": 1.0,
+      "Precision@5": 0.531,
+      "MRR@5": 1.0,
+      "NDCG@5": 0.938,
+      "latency_ms": 4.19
+    }
+  ],
+  "refusal_eval": {
+    "total": 5,
+    "refused_count": 4,
+    "refusal_rate": 0.8,
+    "tau": 0.2292,
+    "details": [
+      {
+        "query": "recommend a good sushi restaurant near downtown",
+        "refused": true,
+        "best_dense_score": 0.1329,
+        "tau": 0.2292,
+        "latency_ms": 4.13
+      },
+      {
+        "query": "what is the exchange rate between euro and dollar",
+        "refused": true,
+        "best_dense_score": 0.0,
+        "tau": 0.2292,
+        "latency_ms": 4.1
+      },
+      {
+        "query": "how do i train for a half marathon in twelve weeks",
+        "refused": true,
+        "best_dense_score": 0.0,
+        "tau": 0.2292,
+        "latency_ms": 4.28
+      },
+      {
+        "query": "explain how photosynthesis works in green plants",
+        "refused": false,
+        "best_dense_score": 0.2311,
+        "tau": 0.2292,
+        "latency_ms": 4.26
+      },
+      {
+        "query": "best beaches to visit in portugal during july",
+        "refused": true,
+        "best_dense_score": 0.0,
+        "tau": 0.2292,
+        "latency_ms": 5.37
+      }
+    ]
+  },
+  "failure_modes": {
+    "neighbouring_system_mismatch": {
+      "mismatched_chunks": 61,
+      "total_retrieved_slots": 130,
+      "mismatch_rate": 0.469,
+      "top_confusions": [
+        {
+          "expected": "ATA 57 (Wings)",
+          "retrieved": "ATA 53 (Fuselage structure)",
+          "count": 4
+        },
+        {
+          "expected": "ATA 25 (Equipment & furnishings)",
+          "retrieved": "ATA 27 (Flight controls)",
+          "count": 3
+        },
+        {
+          "expected": "ATA 32 (Landing gear)",
+          "retrieved": "ATA 27 (Flight controls)",
+          "count": 3
+        },
+        {
+          "expected": "ATA 33 (Lights)",
+          "retrieved": "ATA 27 (Flight controls)",
+          "count": 3
+        },
+        {
+          "expected": "ATA 53 (Fuselage structure)",
+          "retrieved": "ATA 57 (Wings)",
+          "count": 3
+        }
+      ],
+      "examples": [
+        {
+          "id": "q01",
+          "query": "left pack inoperative during climb cabin temperature high",
+          "expected_ata": "ATA 21 (Air conditioning & pressurization)",
+          "mismatched_atas": [
+            "ATA 33 (Lights)",
+            "ATA 72 (Engine)"
+          ],
+          "precision@5": 0.6
+        },
+        {
+          "id": "q02",
+          "query": "cabin pressure controller fault pressurization problem",
+          "expected_ata": "ATA 21 (Air conditioning & pressurization)",
+          "mismatched_atas": [
+            "ATA 26 (Fire protection)",
+            "ATA 28 (Fuel)",
+            "ATA 29 (Hydraulic power)"
+          ],
+          "precision@5": 0.2
+        },
+        {
+          "id": "q03",
+          "query": "passenger seat recline inoperative",
+          "expected_ata": "ATA 25 (Equipment & furnishings)",
+          "mismatched_atas": [
+            "ATA 33 (Lights)",
+            "ATA 52 (Doors)"
+          ],
+          "precision@5": 0.6
+        },
+        {
+          "id": "q04",
+          "query": "life vest missing from seat pouch",
+          "expected_ata": "ATA 25 (Equipment & furnishings)",
+          "mismatched_atas": [
+            "ATA 27 (Flight controls)"
+          ],
+          "precision@5": 0.4
+        },
+        {
+          "id": "q05",
+          "query": "engine fire detection loop fault",
+          "expected_ata": "ATA 26 (Fire protection)",
+          "mismatched_atas": [
+            "ATA 32 (Landing gear)",
+            "ATA 72 (Engine)"
+          ],
+          "precision@5": 0.6
+        }
+      ]
+    },
+    "false_refusal": {
+      "count": 0,
+      "total_in_domain": 26,
+      "rate": 0.0,
+      "examples": []
+    },
+    "missed_refusal": {
+      "count": 1,
+      "total_off_topic": 5,
+      "rate": 0.2,
+      "examples": [
+        {
+          "query": "explain how photosynthesis works in green plants",
+          "best_dense_score": 0.2311,
+          "tau": 0.2292
+        }
+      ]
+    },
+    "zero_hit_queries": {
+      "count": 0,
+      "total_in_domain": 26,
+      "examples": []
+    }
+  },
+  "unit_economics": {
+    "model": "gpt-4o-mini",
+    "cost_basis": "deterministic_estimate",
+    "pricing_usd_per_1m": {
+      "input": 0.15,
+      "output": 0.6
+    },
+    "n_queries": 26,
+    "mean_prompt_tokens": 218.0,
+    "mean_completion_tokens": 40.5,
+    "mean_cost_per_query_usd": 5.7e-05,
+    "cost_per_1000_queries_usd": 0.057,
+    "mean_e2e_latency_ms": 4.31,
+    "mean_grounding_answered": 0.692,
+    "disclaimer": "Deterministic prompt-length estimate (~4 chars/token) priced at published gpt-4o-mini rates ($0.15/1M input, $0.60/1M output); not live API billing."
+  },
+  "full_study_metrics": {
+    "dataset": "FAA SDR 2024-2025 (full study)",
+    "reports_downloaded": 133737,
+    "reports_in_13_systems": 118219,
+    "cleaned_reports": 97531,
+    "systems": 13,
+    "lda_cv": 0.64,
+    "lda_topics": 8,
+    "routing_macro_f1": 0.87,
+    "keyword_baseline_macro_f1": 0.67,
+    "routing_gain_vs_keyword": 0.2,
+    "airbus_boeing_accuracy_gap": 0.05,
+    "rag_hit_at_5": 0.86,
+    "rag_precision_at_5": 0.72,
+    "rag_strict_hit_at_5": 0.737,
+    "faiss_search_ms": 1.0,
+    "grounding": 0.68,
+    "off_topic_refused": "4/5"
+  }
+}

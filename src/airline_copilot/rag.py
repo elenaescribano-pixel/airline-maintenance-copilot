@@ -270,6 +270,44 @@ class CopilotAnswer:
     chunks: list[RetrievedChunk]
     grounding: float
     used_llm: bool
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    estimated_cost_usd: float = 0.0
+    cost_basis: str = "deterministic_estimate"
+
+
+# Published OpenAI pricing for gpt-4o-mini (USD per 1M tokens).
+GPT4O_MINI_INPUT_USD_PER_1M = 0.15
+GPT4O_MINI_OUTPUT_USD_PER_1M = 0.60
+
+
+def estimate_tokens(text: str) -> int:
+    """Deterministic character-based token estimate (~4 chars/token) for offline mode."""
+    cleaned = str(text or "").strip()
+    if not cleaned:
+        return 0
+    return max(1, math.ceil(len(cleaned) / 4))
+
+
+def estimate_messages_tokens(messages: Sequence[dict]) -> int:
+    """Estimate prompt token count across chat messages."""
+    total = 0
+    for msg in messages:
+        total += 4 + estimate_tokens(msg.get("content", ""))
+    return total + 2 if messages else 0
+
+
+def estimate_query_cost_usd(
+    prompt_tokens: int,
+    completion_tokens: int,
+    input_usd_per_1m: float = GPT4O_MINI_INPUT_USD_PER_1M,
+    output_usd_per_1m: float = GPT4O_MINI_OUTPUT_USD_PER_1M,
+) -> float:
+    """Compute query cost in USD from prompt and completion token counts."""
+    return (
+        (max(0, int(prompt_tokens)) / 1_000_000.0) * input_usd_per_1m
+        + (max(0, int(completion_tokens)) / 1_000_000.0) * output_usd_per_1m
+    )
 
 
 def grounding_score(answer: str, chunks: Sequence[RetrievedChunk]) -> float:
@@ -396,8 +434,8 @@ class TwoStageRAG:
         """Stage-1 only: FAISS top-n, no re-ranking. Used by the ablation study."""
         return self.retrieve(question, top_k=top_n or self.top_n, top_n=top_n or self.top_n, rerank=False)
 
-    def answer(self, question: str, use_llm: bool | None = None) -> CopilotAnswer:
-        chunks = self.retrieve(question, rerank=True)
+    def answer(self, question: str, use_llm: bool | None = None, rerank: bool = True) -> CopilotAnswer:
+        chunks = self.retrieve(question, rerank=rerank)
         best_dense = max((c.dense_score for c in chunks), default=0.0)
         if not chunks or best_dense < (self.tau or 0.0):
             return CopilotAnswer(
@@ -407,19 +445,29 @@ class TwoStageRAG:
                 chunks=chunks,
                 grounding=1.0,
                 used_llm=False,
+                prompt_tokens=0,
+                completion_tokens=0,
+                estimated_cost_usd=0.0,
+                cost_basis="refused_no_llm",
             )
 
         api_key = os.environ.get("OPENAI_API_KEY", "").strip()
         should_call_llm = bool(api_key) if use_llm is None else use_llm and bool(api_key)
         if should_call_llm:
-            text = self._generate_openai(question, chunks)
+            text, prompt_tokens, completion_tokens, cost_basis = self._generate_openai_with_usage(
+                question, chunks
+            )
             used_llm = True
         else:
             text = self._extractive_answer(chunks)
+            prompt_tokens = estimate_messages_tokens(build_prompt(question, chunks))
+            completion_tokens = estimate_tokens(text)
+            cost_basis = "deterministic_estimate"
             used_llm = False
 
         refused = text.lower().startswith("i don't know")
         grounding = 1.0 if refused else grounding_score(text, chunks)
+        estimated_cost_usd = estimate_query_cost_usd(prompt_tokens, completion_tokens)
         return CopilotAnswer(
             question=question,
             answer=text,
@@ -427,6 +475,10 @@ class TwoStageRAG:
             chunks=chunks,
             grounding=grounding,
             used_llm=used_llm,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            estimated_cost_usd=estimated_cost_usd,
+            cost_basis=cost_basis,
         )
 
     def _extractive_answer(self, chunks: Sequence[RetrievedChunk]) -> str:
@@ -437,17 +489,35 @@ class TwoStageRAG:
             f"(report {top.report_id}, {top.system_name})."
         )
 
-    def _generate_openai(self, question: str, chunks: Sequence[RetrievedChunk]) -> str:
+    def _generate_openai_with_usage(
+        self, question: str, chunks: Sequence[RetrievedChunk]
+    ) -> tuple[str, int, int, str]:
         from openai import OpenAI
 
+        messages = build_prompt(question, chunks)
         client = OpenAI()
         response = client.chat.completions.create(
             model=os.environ.get("OPENAI_MODEL", DEFAULT_OPENAI_MODEL),
-            messages=build_prompt(question, chunks),
+            messages=messages,
             temperature=0,
             max_tokens=150,
         )
-        return (response.choices[0].message.content or "").strip()
+        text = (response.choices[0].message.content or "").strip()
+        usage = getattr(response, "usage", None)
+        if usage is not None and getattr(usage, "prompt_tokens", None) is not None:
+            prompt_tokens = int(usage.prompt_tokens)
+            completion_tokens = int(getattr(usage, "completion_tokens", 0) or 0)
+            return text, prompt_tokens, completion_tokens, "live_openai_usage"
+        return (
+            text,
+            estimate_messages_tokens(messages),
+            estimate_tokens(text),
+            "deterministic_estimate",
+        )
+
+    def _generate_openai(self, question: str, chunks: Sequence[RetrievedChunk]) -> str:
+        text, _, _, _ = self._generate_openai_with_usage(question, chunks)
+        return text
 
 
 def reports_for_index(df: pd.DataFrame, year: int | None = 2024) -> pd.DataFrame:

@@ -30,6 +30,7 @@ models/
 .cache/
 huggingface/
 
-# Local eval dumps
+# Local eval dumps (keep committed reproducible eval_*.json reports)
 results/*.json
+!results/eval_*.json
 !results/.gitkeep
