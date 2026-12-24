@@ -24,6 +24,18 @@ This copilot targets three operational bottlenecks:
 
 Each FAA SDR combines free-text mechanic narratives with an airline-filed ATA / JASC chapter code, providing an independent operational label for evaluation.
 
+## My Role & Key Decisions
+
+The original FAA 2024-2025 study was my *Introduction to AI & ML* Final Term Project at IE University, completed with Group 8. I then upgraded that team notebook into this repository: a modular Python package, a two-stage FAISS + Cross-Encoder pipeline, a reproducible evaluation harness, a Streamlit app, 20 automated tests and GitHub Actions CI, plus the public demo.
+
+Key decisions:
+
+1. **Target the measured ranking bottleneck.** The original FAISS-only baseline missed its pre-registered Hit@5 target (0.86 vs 0.90), largely because of neighbouring-system overlap, so a second-stage re-ranker was added after FAISS recall.
+2. **Keep CI and cold starts free and fast.** A lexical TF-IDF + FAISS backend with a BM25/TF-IDF cosine re-ranker runs offline without model downloads or API keys, while Sentence-BERT and the Cross-Encoder remain available as the `sbert` backend.
+3. **Refuse instead of guessing.** An off-topic guardrail calibrated at `tau = 0.2292` returns an explicit *"I don't know"* when retrieval confidence is too low, and the refusal rate is evaluated on held-out non-aviation queries.
+4. **Separate study results from repository smoke tests.** Full-dataset FAA 2024-2025 metrics and the 64-report sample evaluation are reported in distinct sections so neither is mistaken for the other.
+5. **Track cost per query from the start.** Token usage and `gpt-4o-mini` cost are logged per query, using live API usage when a key is set and a deterministic estimate otherwise.
+
 ## Architecture
 
 ```mermaid
@@ -116,7 +128,7 @@ streamlit run app.py
 
 The app includes preset maintenance queries (plus an off-topic guardrail test), a backend selector (`lexical` default for instant cold start or `sbert` when weights are installed), routed ATA system and owning team display, top-5 retrieved SDRs with dense and re-rank scores, cited answer or explicit refusal banner, measured latency, and per-query token/cost readout.
 
-## Project Structure
+## Directory Structure
 
 ```
 airline-maintenance-copilot/
@@ -145,7 +157,7 @@ airline-maintenance-copilot/
 └── .env.example
 ```
 
-## Quickstart
+## How to Run
 
 ```bash
 python -m venv .venv
@@ -174,6 +186,14 @@ cp .env.example .env
 ```
 
 To reproduce the full FAA study, download `SDR-2024.csv` and `SDR-2025.csv` from the [FAA SDR page](https://www.faa.gov/av-info/download_SDR) into `data/` and open `notebooks/Airline_Copilot.ipynb`.
+
+## Learnings & Tradeoffs
+
+- **Re-ranking helps precision, not recall.** On the sample evaluation, adding re-ranking raised Precision@5 from 0.508 to 0.531 while Hit@5 stayed at 1.000, and NDCG@5 moved from 0.951 to 0.938: better top-slot precision came with a small ranking-order tradeoff.
+- **Lexical modes of failure are real.** The one missed off-topic refusal, *"explain how photosynthesis works in green plants"*, scored 0.2311 against `tau = 0.2292` because of lexical overlap on *"green"* (Airbus green hydraulic system), which is a concrete argument for semantic re-ranking in safety-adjacent workflows.
+- **Neighbouring systems are the main source of noise.** 61/130 retrieved slots (46.9%) came from neighbouring ATA systems, for example ATA 57 Wings vs ATA 53 Fuselage.
+- **Offline fallbacks trade quality for reproducibility.** The lexical backend makes tests and CI instant and key-free, while the Sentence-BERT + Cross-Encoder backend is slower (previously measured 44.35 ms vs 5.07 ms FAISS-only on the same sample) but uses richer semantic representations.
+- **Human-in-the-loop boundary.** The copilot is decision support only: it does not sign off aircraft or replace approved Aircraft Maintenance Manuals.
 
 ## Data and Operational Limits
 
