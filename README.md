@@ -6,6 +6,12 @@ Production-style retrieval-augmented assistant for airline maintenance and relia
 
 **Live demo:** [maintenance-copilot-ai-ml.streamlit.app](https://maintenance-copilot-ai-ml.streamlit.app/) (public Streamlit Cloud app; click "Yes, get this app back up" if asleep from inactivity)
 
+## Product Demo
+
+[![Watch 61s Product Demo: Airline Maintenance Copilot](docs/demo_preview.png)](https://github.com/elenaescribano-pixel/airline-maintenance-copilot/releases/download/demo-v1/airline_maintenance_copilot_demo.mp4)
+
+[Watch full 61s HD demo (MP4)](https://github.com/elenaescribano-pixel/airline-maintenance-copilot/releases/download/demo-v1/airline_maintenance_copilot_demo.mp4) | [Live Streamlit Demo](https://maintenance-copilot-ai-ml.streamlit.app/)
+
 ## Business Problem
 
 When an aircraft is Aircraft on Ground (AOG), every hour of unscheduled downtime compounds into crew rescheduling, passenger compensation, and lost flight revenue. Line mechanics and reliability engineers often troubleshoot recurring faults from scratch even when the same failure mode and corrective action are already documented in historical FAA Service Difficulty Reports.
